@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raster2Vector</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 19 L11 5 L20 19 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <circle cx="11" cy="5" r="1.6" fill="currentColor"/>
+      </svg>
+      <span class="name">Raster2Vector</span>
+      <span class="ver" id="ver"></span>
+    </div>
+
+    <button class="chip" id="btn-gpu" title="Graphics adapter used for the model">
+      <span class="dot" id="gpu-dot"></span><span id="gpu-name">checking GPU…</span>
+    </button>
+
+    <button class="chip" id="btn-model">
+      <span class="dot" id="model-dot"></span><span id="model-name">no model</span>
+    </button>
+
+    <button class="chip" id="btn-download" hidden title="A model file is downloading — click for details">
+      <span class="dot warn"></span><span id="download-label">downloading</span>
+    </button>
+
+    <div class="spacer"></div>
+    <button class="icon" id="btn-collapse" title="Hide the input pane">⟨</button>
+  </header>
+
+  <main class="split" id="split">
+
+    <section class="pane pane-left" id="pane-left">
+      <div class="pane-head">
+        <span>Input</span>
+        <button class="ghost small" id="btn-choose">Choose…</button>
+      </div>
+
+      <div class="drop" id="drop">
+        <img id="preview" alt="">
+        <div class="drop-hint" id="drop-hint">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"
+                  fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <strong>Drop an image</strong>
+          <span>PNG, JPEG, WebP, BMP — any size</span>
+        </div>
+      </div>
+
+      <div class="meta" id="image-meta"></div>
+
+      <div class="actions">
+        <button class="primary" id="btn-start">Start drawing</button>
+        <button class="danger" id="btn-stop" hidden>Stop</button>
+      </div>
+    </section>
+
+    <section class="pane pane-right">
+      <div class="pane-head">
+        <span>Vector</span>
+        <span class="stats" id="stats"></span>
+        <div class="spacer"></div>
+        <button class="ghost small" id="btn-source" title="Show the SVG source">Source</button>
+        <button class="ghost small" id="btn-save">Save SVG</button>
+      </div>
+
+      <div class="stage" id="stage">
+        <div class="art" id="art"></div>
+        <div class="placeholder" id="placeholder">
+          <div class="ph-mark">◇</div>
+          <p>The drawing appears here, stroke by stroke.</p>
+        </div>
+        <pre class="source" id="source" hidden></pre>
+      </div>
+
+      <div class="foot">
+        <div class="statusline">
+          <span class="spinner" id="spinner" hidden></span>
+          <span id="status">Ready</span>
+        </div>
+        <div class="bar"><div class="fill" id="fill"></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- model sheet -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <h1>Model</h1>
+      <button class="icon" id="sheet-close">✕</button>
+    </div>
+
+    <p class="lede">
+      One model: <b>Unlimited-SVG</b> by Xylolabs. Every quant below is the same
+      model at a different size. Quants that cannot fit this GPU are dimmed and
+      cannot be selected.
+    </p>
+
+    <div class="projector" id="projector"></div>
+
+    <div class="ctx">
+      <span class="ctx-label">Context</span>
+      <div class="chips" id="ctx-chips"></div>
+      <span class="hint" id="ctx-hint"></span>
+    </div>
+
+    <div class="ctx">
+      <span class="ctx-label">Compute</span>
+      <button class="chip-btn" id="cpu-toggle">CPU mode</button>
+      <span class="hint" id="cpu-hint"></span>
+    </div>
+
+    <ul class="quants" id="quants"></ul>
+
+    <div class="sheet-foot">
+      <button class="ghost" id="btn-add">Add model file…</button>
+      <button class="ghost" id="btn-folders">Open models folder</button>
+      <button class="ghost" id="btn-repo">Model page</button>
+      <div class="spacer"></div>
+      <button class="primary" id="btn-sheet-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

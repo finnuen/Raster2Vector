@@ -1,0 +1,13 @@
+# build output
+/out/
+/build/
+
+# fetched by tools\fetch_deps.ps1 — llama.cpp at the pinned commit with the
+# projector patch applied, and the WebView2 SDK. Not source we own.
+/third_party/llama.cpp/
+/third_party/webview2/
+
+# local scratch
+*.log
+/tmp/
+.env
