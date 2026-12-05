@@ -636,6 +636,30 @@ struct App {
     }
 
     // --- window plumbing ---------------------------------------------------
+    void handle_drop_handle(HDROP drop) {
+        UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+        if (count > 0) {
+            wchar_t path[MAX_PATH * 2]{};
+            if (DragQueryFileW(drop, 0, path, (UINT)std::size(path))) {
+                std::string p = narrow(path);
+                if (lower(p).size() > 5 && lower(p).substr(lower(p).size() - 5) == ".gguf") {
+                    std::string err;
+                    if (!models.add_file(p, err)) toast(err, "error");
+                    else {
+                        settings.load();
+                        models.scan();
+                        toast("Model registered: " + base_name(p), "ok");
+                        send_state();
+                    }
+                } else {
+                    set_image(p);
+                }
+            }
+        }
+        DragFinish(drop);
+        SetForegroundWindow(hwnd);
+    }
+
     void on_close() {
         if (busy.load()) {
             if (MessageBoxW(hwnd, L"A drawing is still running. Quit anyway?", L"Raster2Vector",
@@ -669,6 +693,19 @@ struct App {
 };
 
 App * g_app = nullptr;
+
+// The WebView's host covers the whole client area, so it is the window a file
+// actually lands on. It gets its own drop handling; without this, dropping an
+// image does nothing at all.
+WNDPROC g_host_proc_old = nullptr;
+
+LRESULT CALLBACK host_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_DROPFILES && g_app) {
+        g_app->handle_drop_handle((HDROP)wp);
+        return 0;
+    }
+    return CallWindowProcW(g_host_proc_old, hwnd, msg, wp, lp);
+}
 
 LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     App * app = g_app;
@@ -750,30 +787,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
 
         case WM_DROPFILES:
-            if (app) {
-                HDROP drop = (HDROP)wp;
-                UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
-                if (count > 0) {
-                    wchar_t path[MAX_PATH * 2]{};
-                    if (DragQueryFileW(drop, 0, path, (UINT)std::size(path))) {
-                        std::string p = narrow(path);
-                        if (lower(p).size() > 5 && lower(p).substr(lower(p).size() - 5) == ".gguf") {
-                            std::string err;
-                            if (!app->models.add_file(p, err)) app->toast(err, "error");
-                            else {
-                                app->settings.load();
-                                app->models.scan();
-                                app->toast("Model registered: " + base_name(p), "ok");
-                                app->send_state();
-                            }
-                        } else {
-                            app->set_image(p);
-                        }
-                    }
-                }
-                DragFinish(drop);
-                SetForegroundWindow(hwnd);
-            }
+            if (app) app->handle_drop_handle((HDROP)wp);
             return 0;
 
         case WM_CLOSE:
@@ -894,6 +908,8 @@ int run(HINSTANCE instance, int show_cmd, const std::string & demo_image) {
         logf("window: could not create the web view host");
         return 1;
     }
+    g_host_proc_old = (WNDPROC)SetWindowLongPtrW(app.view_host, GWLP_WNDPROC, (LONG_PTR)host_wnd_proc);
+    DragAcceptFiles(app.view_host, TRUE);
 
     std::string err;
     if (!app.webview.create(app.view_host, [&app](const std::string & msg) { app.handle(msg); }, err)) {

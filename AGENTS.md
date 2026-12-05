@@ -134,7 +134,13 @@ Log: `%LOCALAPPDATA%\Raster2Vector\raster2vector.log`.
   silently squashed the header until the chips were clipped behind the title
   bar. Do not merge them.
 - **The WebView is hosted in a child window** (`view_host` in `window.cpp`),
-  sized to the client area, not parented to the main window.
+  sized to the client area, not parented to the main window. That host is what a
+  dropped file lands on, so it needs `DragAcceptFiles` and the `WM_DROPFILES`
+  subclass in `host_wnd_proc`; the main window's handler alone is not enough and
+  drag-and-drop silently does nothing.
+- **`AllowExternalDrop` is FALSE** on the WebView2 controller, which is what
+  leaves the Chromium windows out of the drop chain (`acceptfiles=no`). Turning
+  it back on takes drops away from the host window.
 - **One file, and the import table proves it.** The exe links `-static`,
   `-static-libgcc` and `-static-libstdc++`, the static `libgomp.a` is forced in
   `CMakeLists.txt`, and `src/mingw_compat.c` supplies the `dl*` stubs libgomp's
