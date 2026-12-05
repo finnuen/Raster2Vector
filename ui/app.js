@@ -15,6 +15,8 @@ const el = {
   btnModel: $("btn-model"),
   btnDownload: $("btn-download"),
   downloadLabel: $("download-label"),
+  btnUpdate: $("btn-update"),
+  updateLabel: $("update-label"),
   btnCollapse: $("btn-collapse"),
   btnChoose: $("btn-choose"),
   drop: $("drop"),
@@ -75,6 +77,9 @@ const model = {
 };
 
 const send = (obj) => window.chrome.webview.postMessage(JSON.stringify(obj));
+
+// The newest release the launch check (or a manual check) found.
+const update = { url: "" };
 
 function gb(n) {
   if (!n) return "0";
@@ -443,6 +448,13 @@ function onEvent(ev) {
       openSheet();
       break;
 
+    case "update":
+      update.url = ev.url;
+      el.updateLabel.textContent = `Update ${ev.latest}`;
+      el.btnUpdate.hidden = false;
+      toast(`Version ${ev.latest} is available — this is ${(model.state && model.state.version) || ""}.`);
+      break;
+
     case "toast":
       toast(ev.text, ev.kind);
       break;
@@ -458,6 +470,10 @@ el.drop.onclick = () => send({ cmd: "chooseImage" });
 el.btnModel.onclick = () => openSheet();
 el.btnGpu.onclick = () => openSheet();
 el.btnDownload.onclick = () => openSheet();
+el.btnUpdate.onclick = () => {
+  if (update.url) send({ cmd: "openUrl", url: update.url });
+};
+el.ver.onclick = () => send({ cmd: "checkUpdate" });
 el.cpuToggle.onclick = () => {
   const s = model.state;
   if (!s) return;

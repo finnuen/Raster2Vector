@@ -101,6 +101,7 @@ add_executable(Raster2Vector WIN32
   src/gguf_info.cpp
   src/crash_handler.cpp
   src/mingw_compat.c
+  src/update_check.cpp
   src/selftest.cpp
   ${CMAKE_BINARY_DIR}/gen/app.rc
 )

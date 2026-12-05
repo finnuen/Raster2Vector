@@ -51,7 +51,8 @@ html, body {
 .brand { display: flex; align-items: center; gap: 8px; margin-right: 6px; }
 .brand .logo { width: 19px; height: 19px; color: var(--accent); }
 .brand .name { font-weight: 600; letter-spacing: .2px; }
-.brand .ver { color: var(--faint); font-size: 11px; }
+.brand .ver { color: var(--faint); font-size: 11px; cursor: pointer; }
+.brand .ver:hover { color: var(--muted); text-decoration: underline; }
 
 .spacer { flex: 1; }
 

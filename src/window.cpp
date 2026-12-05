@@ -16,6 +16,7 @@
 #include "model_manager.h"
 #include "resource.h"
 #include "settings.h"
+#include "update_check.h"
 #include "version.h"
 #include "vram.h"
 #include "webview.h"
@@ -76,6 +77,7 @@ struct App {
     uint64_t drawn_chars = 0;             // only touched on the UI thread
 
     std::thread worker;
+    std::thread net_worker;       // the launch-time version check
 
     std::mutex mu;
     std::vector<std::string> events;
@@ -362,9 +364,20 @@ struct App {
                 set_image(path);
                 start_generation();
             }
+            start_update_check(false);
             return;
         }
         if (cmd == "chooseImage")    { choose_image(); return; }
+        if (cmd == "checkUpdate")    { start_update_check(true); return; }
+        if (cmd == "openUrl") {
+            const std::string url = m["url"].as_string();
+            // Only the project's own release pages; the page is not trusted to
+            // name any address it likes.
+            if (url.rfind("https://github.com/finnuen/Raster2Vector/", 0) == 0) {
+                ShellExecuteW(hwnd, L"open", widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+            }
+            return;
+        }
         if (cmd == "setQuant")       { select_quant(m["id"].as_string()); return; }
         if (cmd == "setModel")       { select_model(m["path"].as_string()); return; }
         if (cmd == "setCtx")         { settings.ctx = (int)m["n"].as_num(); settings.save(); send_state(); return; }
@@ -394,6 +407,30 @@ struct App {
         if (cmd == "log")            { logf("ui: %s", m["text"].as_string().c_str()); return; }
 
         logf("bridge: unknown command '%s'", cmd.c_str());
+    }
+
+    void start_update_check(bool user_asked) {
+        if (net_worker.joinable()) net_worker.join();
+        net_worker = std::thread([this, user_asked] {
+            std::string tag, url;
+            if (!check_for_update(tag, url)) {
+                // Silence is correct for a launch check: a plane, a firewall and
+                // a GitHub outage all look the same from here.
+                if (user_asked) {
+                    post_event("{\"ev\":\"toast\",\"kind\":\"error\",\"text\":" +
+                               json_str("Could not reach the release page.") + "}");
+                }
+                return;
+            }
+
+            if (compare_versions(tag, APP_VERSION) > 0) {
+                post_event("{\"ev\":\"update\",\"latest\":" + json_str(tag) +
+                           ",\"url\":" + json_str(url) + "}");
+            } else if (user_asked) {
+                post_event("{\"ev\":\"toast\",\"kind\":\"ok\",\"text\":" +
+                           json_str(std::string("This is the newest version (") + APP_VERSION + ").") + "}");
+            }
+        });
     }
 
     void choose_image() {
@@ -740,6 +777,7 @@ struct App {
     void shutdown() {
         engine.stop();
         if (worker.joinable()) worker.join();
+        if (net_worker.joinable()) net_worker.join();
         engine.unload();
         save_window_state();
         PostQuitMessage(0);

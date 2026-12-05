@@ -10,6 +10,7 @@
 #include "common.h"
 #include "crash_handler.h"
 #include "selftest.h"
+#include "update_check.h"
 #include "version.h"
 #include "window.h"
 
@@ -66,7 +67,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_cmd) {
     r2v::ensure_dir(r2v::app_dir());
     r2v::ensure_dir(r2v::models_dir());
 
-    if (has(argv, L"--selftest") || has(argv, L"--convert") || has(argv, L"--download")) {
+    if (has(argv, L"--selftest") || has(argv, L"--convert") || has(argv, L"--download")
+        || has(argv, L"--check-update")) {
         attach_console();
 
         // The shell dialogs, WIC and WebView2 all need an apartment; the
@@ -74,7 +76,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_cmd) {
         const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
 
         int rc = 0;
-        if (has(argv, L"--selftest")) {
+        if (has(argv, L"--check-update")) {
+            std::string tag, url;
+            if (!r2v::check_for_update(tag, url)) {
+                printf("check failed\n");
+                return 1;
+            }
+            printf("latest: %s\nthis:   %s\nnewer:  %s\npage:   %s\n", tag.c_str(), APP_VERSION,
+                   r2v::compare_versions(tag, APP_VERSION) > 0 ? "yes" : "no", url.c_str());
+        } else if (has(argv, L"--selftest")) {
             rc = r2v::selftest();
         } else if (has(argv, L"--download")) {
             const std::wstring file = value(argv, L"--download");

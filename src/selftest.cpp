@@ -8,6 +8,7 @@
 #include "model_manager.h"
 #include "selftest.h"
 #include "settings.h"
+#include "update_check.h"
 #include "version.h"
 #include "vram.h"
 
@@ -114,6 +115,14 @@ int selftest() {
         } else {
             printf("SKIP  no model file on disk\n");
         }
+    }
+
+    // --- version comparison ------------------------------------------------
+    {
+        check(compare_versions("1.10", "1.9") > 0, "1.10 sorts above 1.9");
+        check(compare_versions("1.2", "1.2") == 0, "equal versions compare equal");
+        check(compare_versions("v1.2", "1.3") < 0, "a leading v is ignored");
+        check(compare_versions("1.2", "1.2.1") < 0, "a missing part counts as zero");
     }
 
     // --- gpu ---------------------------------------------------------------
