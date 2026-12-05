@@ -64,6 +64,10 @@ struct App {
     std::string image_url;
     std::string demo_image;    // set by --demo only
 
+    // A dropped file arrives as base64 chunks from the page.
+    std::string drop_name;
+    std::string drop_buf;
+
     std::atomic<bool> busy{false};        // generating
     std::atomic<bool> cancel_download{false};
     std::atomic<bool> downloading{false};
@@ -252,7 +256,11 @@ struct App {
     void send_state() { post(state_json()); }
 
     // --- image -------------------------------------------------------------
-    void set_image(const std::string & path) {
+    // The native drop chain never reaches this window: WebView2's Chromium
+    // windows keep their own drag target above it. A dropped file therefore
+    // comes in through the page as bytes (see finish_drop), and this path stays
+    // only for the main window's header area.
+    void set_image(const std::string & path, const std::string & display_name = {}) {
         const std::string ext = lower(path.substr(path.find_last_of('.') + 1));
         static const char * allowed[] = {"png", "jpg", "jpeg", "webp", "bmp", "gif", "tga"};
         bool ok_ext = false;
@@ -279,12 +287,41 @@ struct App {
         image_path = path;
         image_url = "https://raster2vector.local/input." + ext + "?t=" + std::to_string(now_ms());
 
+        const std::string shown = display_name.empty() ? base_name(path) : display_name;
         std::ostringstream o;
-        o << "{\"ev\":\"image\",\"name\":" << json_str(base_name(path))
+        o << "{\"ev\":\"image\",\"name\":" << json_str(shown)
           << ",\"path\":" << json_str(path)
           << ",\"url\":" << json_str(image_url) << "}";
         post(o.str());
         logf("app: image %s", path.c_str());
+    }
+
+    // A file dropped on the page, handed over as bytes.
+    void finish_drop() {
+        const std::string name = base_name(drop_name);
+        std::string bytes;
+        bytes.swap(drop_buf);
+        if (name.empty() || bytes.empty()) { toast("That file could not be read.", "error"); return; }
+
+        const std::string ext = lower(name.substr(name.find_last_of('.') + 1));
+
+        if (ext == "gguf") {
+            ensure_dir(models_dir());
+            const std::string target = models_dir() + "\\" + name;
+            if (!write_file(target, bytes)) { toast("Cannot write into the models folder.", "error"); return; }
+            std::string err;
+            if (!models.add_file(target, err)) { toast(err, "error"); remove_file(target); return; }
+            settings.load();
+            models.scan();
+            toast("Model registered: " + name, "ok");
+            send_state();
+            return;
+        }
+
+        ensure_dir(ui_dir());
+        const std::string target = ui_dir() + "\\dropped." + ext;
+        if (!write_file(target, bytes)) { toast("The dropped file could not be written.", "error"); return; }
+        set_image(target, name);
     }
 
     // --- commands ----------------------------------------------------------
@@ -293,6 +330,23 @@ struct App {
         if (!json_parse_object(raw, m)) { logf("bridge: bad message"); return; }
         const std::string cmd = m["cmd"].as_string();
 
+        // The page hands over a dropped file as bytes, in chunks. The native
+        // WM_DROPFILES path cannot be relied on: WebView2's Chromium windows sit
+        // above the host and keep their own drop target even when external drop
+        // is switched off.
+        if (cmd == "dropBegin") {
+            drop_name = m["name"].as_string();
+            drop_buf.clear();
+            return;
+        }
+        if (cmd == "dropChunk") {
+            base64_decode(m["data"].as_string(), drop_buf);
+            return;
+        }
+        if (cmd == "dropEnd") {
+            finish_drop();
+            return;
+        }
         if (cmd == "ready") {
             send_state();
             if (!image_path.empty()) {

@@ -237,6 +237,35 @@ uint64_t now_ms() {
     return GetTickCount64();
 }
 
+bool base64_decode(const std::string & text, std::string & out) {
+    static int8_t tbl[256];
+    static bool init = false;
+    if (!init) {
+        for (int i = 0; i < 256; ++i) tbl[i] = -1;
+        const char * a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        for (int i = 0; i < 64; ++i) tbl[(unsigned char)a[i]] = (int8_t)i;
+        init = true;
+    }
+
+    out.clear();
+    out.reserve(text.size() / 4 * 3);
+
+    uint32_t acc = 0;
+    int bits = 0;
+    for (unsigned char c : text) {
+        if (c == '=') break;
+        const int8_t v = tbl[c];
+        if (v < 0) continue; // newlines and stray whitespace
+        acc = (acc << 6) | (uint32_t)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            out += (char)((acc >> bits) & 0xFF);
+        }
+    }
+    return true;
+}
+
 int physical_cores() {
     static const int cores = [] {
         DWORD len = 0;

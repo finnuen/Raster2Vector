@@ -34,6 +34,7 @@ std::string lower(std::string s);
 std::string base_name(const std::string & path);
 std::string dir_name(const std::string & path);
 std::string base64_encode(const std::string & data);
+bool        base64_decode(const std::string & text, std::string & out);
 uint64_t    now_ms();
 
 // Physical cores, not logical: llama.cpp spins its own threads, and handing it

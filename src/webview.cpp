@@ -263,13 +263,9 @@ void WebViewHost::on_controller_ready(HRESULT hr, void * controller) {
         c2->Release();
     }
 
-    // The host window handles dropped files itself (see WM_DROPFILES), so the
-    // WebView must not swallow them.
-    ICoreWebView2Controller4 * c4 = nullptr;
-    if (SUCCEEDED(c->QueryInterface(IID_ICoreWebView2Controller4, (void **)&c4))) {
-        c4->put_AllowExternalDrop(FALSE);
-        c4->Release();
-    }
+    // AllowExternalDrop stays at its default (true): the page receives the
+    // dropped file and hands the bytes over, because Chromium's drag target
+    // sits above the host window and the native WM_DROPFILES never arrives.
 
     ICoreWebView2 * w = nullptr;
     if (SUCCEEDED(c->get_CoreWebView2(&w)) && w) {

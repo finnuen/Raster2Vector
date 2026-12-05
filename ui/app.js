@@ -530,11 +530,55 @@ document.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "o" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send({ cmd: "chooseImage" }); }
 });
 
-// The window handles file drops itself (WM_DROPFILES); keep the page from
-// navigating to a dropped file.
-window.addEventListener("dragover", (e) => { e.preventDefault(); el.drop.classList.add("hot"); });
-window.addEventListener("dragleave", () => el.drop.classList.remove("hot"));
-window.addEventListener("drop", (e) => { e.preventDefault(); el.drop.classList.remove("hot"); });
+// A dropped file cannot be handed over by path: the page gets a File object
+// with no location on disk. It is read here and shipped to the app as base64 in
+// chunks, which works no matter what the browser does with the drag itself.
+async function handleDrop(file) {
+  if (!file) return;
+  if (file.size > 64 * 1024 * 1024) {
+    toast("That file is larger than 64 MB.", "error");
+    return;
+  }
+
+  el.status.textContent = `reading ${file.name}…`;
+
+  let bytes;
+  try {
+    bytes = new Uint8Array(await file.arrayBuffer());
+  } catch (e) {
+    toast("That file could not be read.", "error");
+    return;
+  }
+
+  // btoa needs a binary string; 32k at a time keeps the spread call small.
+  let binary = "";
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+  }
+  const b64 = btoa(binary);
+
+  send({ cmd: "dropBegin", name: file.name, size: file.size });
+  const chunk = 256 * 1024;
+  for (let i = 0; i < b64.length; i += chunk) {
+    send({ cmd: "dropChunk", data: b64.slice(i, i + chunk) });
+  }
+  send({ cmd: "dropEnd" });
+
+  el.status.textContent = "Ready";
+}
+
+document.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  el.drop.classList.add("hot");
+});
+document.addEventListener("dragleave", () => el.drop.classList.remove("hot"));
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  el.drop.classList.remove("hot");
+  const files = e.dataTransfer && e.dataTransfer.files;
+  handleDrop(files && files[0]);
+});
 
 // ---------------------------------------------------------------- diagnostics
 
